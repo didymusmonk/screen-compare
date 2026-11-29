@@ -182,13 +182,14 @@ async function run(browser, base, label, ctxOptions) {
   await picker.setFiles({ name: "test.pdf", mimeType: "application/pdf", buffer: makePdf([{ w: 360, h: 504, draw: "" }, { w: 504, h: 360, draw: "" }]) });
   const pdfOk = await p.waitForFunction(() => /5\.00 × 7\.00 in/.test(document.querySelector("#pdf-status").textContent), null, { timeout: 15000 }).then(() => true, () => false);
   check("PDF opens and reports its page size", pdfOk, await p.textContent("#pdf-status"));
-  check("page navigation, fit, spread and crop sit together above the drawing", await p.locator("#pdf-toolbar").evaluate(toolbar => {
-    const stage = document.querySelector("#stage");
+  // phones show the preview options after the drawing; wide screens show them beside the device picker, above it
+  check(`page navigation, fit, spread and crop sit together ${phone ? "below" : "above"} the drawing`, await p.locator("#pdf-toolbar").evaluate((toolbar, phone) => {
+    const stage = document.querySelector(".stage-panel");
     return ["#open-pdf", "#pg-number", "#fit", "#spreadAll", "#crop"].every(id => {
       const control = toolbar.querySelector(id);
       return control?.getBoundingClientRect().height > 0;
-    }) && toolbar.getBoundingClientRect().bottom <= stage.getBoundingClientRect().top;
-  }));
+    }) && (phone ? toolbar.getBoundingClientRect().top >= stage.getBoundingClientRect().bottom : toolbar.getBoundingClientRect().bottom <= stage.getBoundingClientRect().top);
+  }, phone));
   if (phone) {
     check("all five quick modes and Share fit beside each other with a PDF loaded", await p.locator("#quickbar").evaluate(bar => {
       const shareBounds = bar.querySelector("[data-share]").getBoundingClientRect();

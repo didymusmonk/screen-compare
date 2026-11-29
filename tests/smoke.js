@@ -98,9 +98,12 @@ async function run(browser, base, label, ctxOptions) {
   const results = () => p.locator("#results .res").evaluateAll(buttons => buttons.map(b => b.dataset.id));
   await p.fill("#q", "SP9");
   check("SP9 finds only Surface Pro 9", (await results()).join() === "surface-pro-9");
-  await p.click('#cats [data-k="tablet"]');
-  check("the category filter still excludes Surface Pro 9 from Tablets", (await results()).length === 0);
-  await p.click('#cats [data-k="all"]');
+  if (phone) check("phones hide the type filter buttons", !(await p.isVisible("#cats")));
+  else {
+    await p.click('#cats [data-k="tablet"]');
+    check("the category filter still excludes Surface Pro 9 from Tablets", (await results()).length === 0);
+    await p.click('#cats [data-k="all"]');
+  }
   await p.fill("#q", "SP1");
   check("SP1 does not match Surface Pro 10 or 12-inch", !(await results()).some(id => /^surface-pro-1[02]/.test(id)));
   await p.fill("#q", "Surface Pro 9");
@@ -179,13 +182,14 @@ async function run(browser, base, label, ctxOptions) {
   await picker.setFiles({ name: "test.pdf", mimeType: "application/pdf", buffer: makePdf([{ w: 360, h: 504, draw: "" }, { w: 504, h: 360, draw: "" }]) });
   const pdfOk = await p.waitForFunction(() => /5\.00 × 7\.00 in/.test(document.querySelector("#pdf-status").textContent), null, { timeout: 15000 }).then(() => true, () => false);
   check("PDF opens and reports its page size", pdfOk, await p.textContent("#pdf-status"));
-  check("page navigation, fit, spread and crop sit together above the drawing", await p.locator("#pdf-toolbar").evaluate(toolbar => {
-    const stage = document.querySelector("#stage");
+  // phones show the preview options after the drawing; wide screens show them beside the device picker, above it
+  check(`page navigation, fit, spread and crop sit together ${phone ? "below" : "above"} the drawing`, await p.locator("#pdf-toolbar").evaluate((toolbar, phone) => {
+    const stage = document.querySelector(".stage-panel");
     return ["#open-pdf", "#pg-number", "#fit", "#spreadAll", "#crop"].every(id => {
       const control = toolbar.querySelector(id);
       return control?.getBoundingClientRect().height > 0;
-    }) && toolbar.getBoundingClientRect().bottom <= stage.getBoundingClientRect().top;
-  }));
+    }) && (phone ? toolbar.getBoundingClientRect().top >= stage.getBoundingClientRect().bottom : toolbar.getBoundingClientRect().bottom <= stage.getBoundingClientRect().top);
+  }, phone));
   if (phone) {
     check("all five quick modes and Share fit beside each other with a PDF loaded", await p.locator("#quickbar").evaluate(bar => {
       const shareBounds = bar.querySelector("[data-share]").getBoundingClientRect();
@@ -270,6 +274,10 @@ async function run(browser, base, label, ctxOptions) {
   check("no reference until chosen; Set as reference shows the comparison table", noRef && await refShown() && rows === await cardCount(p) && (await p.locator("#cards .card.is-ref").count()) === 1, `${noRef}, ${rows} rows`);
   check("the reference card confirms selection and offers a comparison shortcut", await p.getByText("Reference selected", { exact: true }).isVisible() && await p.getByRole("button", { name: "View comparison" }).isVisible());
   check("the reference table offers all five comparison tabs", await p.getByRole("tablist", { name: "Reference comparison modes" }).getByRole("tab").count() === 5);
+
+  // The device picker is near the top, with the new screen form folded into it (open on wide screens)
+  const pickerFirst = await p.evaluate(() => document.querySelector("#picker").getBoundingClientRect().bottom <= document.querySelector(".stage-panel").getBoundingClientRect().top && !!document.querySelector("#picker #new-screen-btn") && document.querySelector("#picker").contains(document.querySelector("#custom")));
+  check("the device picker comes before the comparison and holds Add a new screen", pickerFirst && (await p.isVisible("#custom")) === !phone);
 
   if (phone) {
     const overflow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);

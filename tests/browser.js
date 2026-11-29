@@ -174,6 +174,52 @@ async function geometry() {
 }
 
 // ---------------------------------------------------------------------------------------------------------
+async function layout() {
+  section("Page layout: logical order, side by side on wide screens, Add a new screen inside the picker");
+  const where = p => p.evaluate(() => {
+    const box = s => { const e = document.querySelector(s); const r = e.getBoundingClientRect(); return { top: r.top + scrollY, bottom: r.bottom + scrollY, left: r.left, right: r.right, shown: !!(r.width && r.height) }; };
+    return { picker: box("#picker"), quick: box("#quickbar"), options: box("#content-options"), stage: box(".stage-panel"), cards: box("#cards"), gloss: box(".gloss-panel"), results: box("#results"), btn: box("#new-screen-btn"), form: box("#new-screen"), over: document.documentElement.scrollWidth - innerWidth };
+  });
+  // [label, browser, new screen form open beside the list, small blocks side by side]
+  const sizes = [["iPhone 13", { ...devices["iPhone 13"] }, false, false], ["iPhone SE", { ...devices["iPhone SE"] }, false, false], ["tablet 820 px", { viewport: { width: 820, height: 1180 } }, false, false], ["small laptop 1024 px", { viewport: { width: 1024, height: 768 } }, true, false], ["laptop 1280 px", { viewport: { width: 1280, height: 800 } }, true, true], ["wide 1680 px", { viewport: { width: 1680, height: 1000 } }, true, true]];
+  for (const [label, ctxOptions, wide, sideBySide] of sizes) {
+    // a type filter saved on a wider screen must not hide devices on a phone, where the filter buttons aren't shown
+    const { ctx, p } = await open({ state: { sel: sel("c-tri", "c-low"), content: "page", cat: "laptop" }, ctxOptions });
+    let w = await where(p);
+    const phone = !!ctxOptions.isMobile;
+    const list = await p.evaluate(() => ({ cats: !!document.querySelector("#cats").offsetParent, types: [...document.querySelectorAll("#results h3")].map(h => h.textContent), height: document.querySelector("#results").clientHeight, heading: document.querySelector("#results h3").offsetHeight, row: Math.min(...[...document.querySelectorAll("#results .res")].map(r => r.offsetHeight)) }));
+    if (phone) {
+      check(`${label}: no type filter buttons; the list shows every type`, !list.cats && list.types.length > 3 && list.types.includes("Tablets"), JSON.stringify(list));
+      check(`${label}: the device list is three rows tall`, Math.abs(list.height - (list.heading + 3 * list.row)) <= 3, JSON.stringify(list));
+    } else check(`${label}: the type filter buttons are shown and the saved filter applies`, list.cats && list.types.join() === "Laptops", JSON.stringify(list));
+    if (!sideBySide) check(`${label}: one column in order: device picker, drawing, content buttons and options, cards, glossary`, w.picker.bottom <= w.stage.top && w.stage.bottom <= w.quick.top && w.quick.top < w.options.top && w.options.bottom <= w.cards.top && w.cards.bottom <= w.gloss.top, JSON.stringify(w));
+    else check(`${label}: device picker and content options side by side, then the drawing and the cards on their own rows`, w.picker.right <= w.quick.left && w.quick.top === w.picker.top && w.options.right === w.quick.right && Math.max(w.picker.bottom, w.options.bottom) <= w.stage.top && w.stage.left === w.picker.left && w.stage.right === w.options.right && w.stage.bottom <= w.cards.top && w.cards.bottom <= w.gloss.top && w.gloss.left === w.stage.left && w.gloss.right === w.stage.right, JSON.stringify(w));
+    check(`${label}: Add a new screen sits at the bottom of the device picker box`, w.btn.top > w.results.bottom && w.btn.bottom <= w.picker.bottom && await p.textContent("#new-screen-btn") === "Add a new screen");
+    const expanded = await p.getAttribute("#new-screen-btn", "aria-expanded");
+    check(`${label}: the new screen form starts ${wide ? "open" : "folded away"}`, w.form.shown === wide && expanded === String(wide), `${w.form.shown} ${expanded}`);
+    if (!wide) {
+      await p.click("#new-screen-btn");
+      w = await where(p);
+      check(`${label}: the button opens the form below the list, inside the same box`, w.form.shown && w.form.top >= w.btn.bottom && w.form.bottom <= w.picker.bottom && await p.getAttribute("#new-screen-btn", "aria-expanded") === "true" && await p.evaluate(() => document.activeElement.id) === "c-name");
+      check(`${label}: no sideways scrolling with the form open`, w.over <= 0, w.over + " px too wide");
+      await p.click("#new-screen-btn");
+      check(`${label}: pressing it again folds the form away`, !(await p.isVisible("#new-screen")) && await p.getAttribute("#new-screen-btn", "aria-expanded") === "false");
+    } else {
+      check(`${label}: the open form sits to the right of the list, in the same box`, w.form.left >= w.results.right && w.form.top < w.results.bottom && w.form.bottom <= w.picker.bottom, JSON.stringify([w.results, w.form]));
+      await p.click("#new-screen-btn");
+      w = await where(p);
+      check(`${label}: the button folds the form away`, !w.form.shown && await p.getAttribute("#new-screen-btn", "aria-expanded") === "false");
+    }
+    await p.locator('#cards [data-act="ref"][data-i="0"]').click();
+    w = await p.evaluate(() => { const r = document.querySelector("#ref-panel").getBoundingClientRect(), g = document.querySelector(".gloss-panel").getBoundingClientRect(), c = document.querySelector("#cards").getBoundingClientRect(); return { ref: [r.top, r.bottom, r.left, r.right], gloss: [g.top, g.bottom, g.left, g.right], cards: c.bottom }; });
+    if (sideBySide) check(`${label}: with a reference chosen, the reference table and the glossary share a row`, w.ref[0] === w.gloss[0] && w.ref[0] >= w.cards && w.ref[3] <= w.gloss[2], JSON.stringify(w));
+    else check(`${label}: with a reference chosen, the reference table comes after the cards and before the glossary`, w.ref[0] >= w.cards && w.ref[1] <= w.gloss[0], JSON.stringify(w));
+    noErrors(p, label + " layout");
+    await ctx.close();
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------
 async function customForm() {
   section("Entering your own screen");
   const { ctx, p } = await open({ state: { sel: [] }, custom: [], wait: "#results .res" });
@@ -340,10 +386,11 @@ async function pdfs() {
     });
     await tablet.setInputFiles("#pdf-file", { name: "sizes.pdf", mimeType: "application/pdf", buffer: sizesPdf() });
     await tablet.waitForSelector("#pg-number");
-    check(`${width} × ${height}: PDF controls fit above the drawing`, await tablet.locator("#pdf-toolbar").evaluate(toolbar => {
-      const drawing = document.querySelector("#stage").getBoundingClientRect();
+    // below 1200 px the page goes device picker, drawing, then the preview choice and its options
+    check(`${width} × ${height}: PDF controls fit the screen, below the drawing`, await tablet.locator("#pdf-toolbar").evaluate(toolbar => {
+      const drawing = document.querySelector(".stage-panel").getBoundingClientRect();
       const controls = [...toolbar.querySelectorAll("button, input")].filter(el => el.getClientRects().length);
-      return toolbar.getBoundingClientRect().bottom <= drawing.top && controls.every(el => el.getBoundingClientRect().right <= innerWidth) && document.documentElement.scrollWidth <= innerWidth;
+      return toolbar.getBoundingClientRect().top >= drawing.bottom && controls.every(el => el.getBoundingClientRect().right <= innerWidth) && document.documentElement.scrollWidth <= innerWidth;
     }));
     const switcher = tablet.locator("#content");
     const modeNames = ["Video", "E-book", "Web", "None", "Pages"];
@@ -357,7 +404,7 @@ async function pdfs() {
         const visible = [...panel.children].filter(el => el.getClientRects().length);
         return {
           visible: visible.map(el => "#" + el.id),
-          directlyBelow: bar.nextElementSibling === panel && panel.getBoundingClientRect().top >= bar.getBoundingClientRect().bottom && panel.getBoundingClientRect().bottom <= stage.getBoundingClientRect().top,
+          directlyBelow: bar.nextElementSibling === panel && panel.getBoundingClientRect().top >= bar.getBoundingClientRect().bottom && bar.getBoundingClientRect().top >= stage.getBoundingClientRect().bottom,
           pickerCount: document.querySelectorAll('#content, #content2').length,
           openPdfCount: document.querySelectorAll('#open-pdf').length,
         };
@@ -1007,7 +1054,7 @@ async function reference() {
   const server = await serve(ROOT, pth => override(pth));
   base = `http://127.0.0.1:${server.address().port}/`;
   browser = await chromium.launch();
-  const ALL = [geometry, customForm, myScreenMatching, pages, pdfs, video, () => ebook({ viewport: { width: 1280, height: 800 } }, ""), () => ebook({ ...devices["iPhone 13"] }, " (iPhone 13)"), website, persistence, reference, calibration, malformed, devicesById, failures, serviceWorkerUpdate];
+  const ALL = [geometry, layout, customForm, myScreenMatching, pages, pdfs, video, () => ebook({ viewport: { width: 1280, height: 800 } }, ""), () => ebook({ ...devices["iPhone 13"] }, " (iPhone 13)"), website, persistence, reference, calibration, malformed, devicesById, failures, serviceWorkerUpdate];
   const only = (process.env.ONLY || "").split(",").filter(Boolean);
   // Named steps match by exact name; the two unnamed e-book wrappers match on their text ("ebook")
   const steps = only.length ? ALL.filter(f => f.name ? only.includes(f.name) : only.some(o => f.toString().includes(o))) : ALL;

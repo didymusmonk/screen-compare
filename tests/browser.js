@@ -182,8 +182,15 @@ async function layout() {
   });
   const sizes = [["iPhone 13", { ...devices["iPhone 13"] }, false], ["iPhone SE", { ...devices["iPhone SE"] }, false], ["tablet 820 px", { viewport: { width: 820, height: 1180 } }, false], ["laptop 1280 px", { viewport: { width: 1280, height: 800 } }, true], ["wide 1680 px", { viewport: { width: 1680, height: 1000 } }, true]];
   for (const [label, ctxOptions, wide] of sizes) {
-    const { ctx, p } = await open({ state: { sel: sel("c-tri", "c-low"), content: "page" }, ctxOptions });
+    // a type filter saved on a wider screen must not hide devices on a phone, where the filter buttons aren't shown
+    const { ctx, p } = await open({ state: { sel: sel("c-tri", "c-low"), content: "page", cat: "laptop" }, ctxOptions });
     let w = await where(p);
+    const phone = !!ctxOptions.isMobile;
+    const list = await p.evaluate(() => ({ cats: !!document.querySelector("#cats").offsetParent, types: [...document.querySelectorAll("#results h3")].map(h => h.textContent), height: document.querySelector("#results").clientHeight, heading: document.querySelector("#results h3").offsetHeight, row: Math.min(...[...document.querySelectorAll("#results .res")].map(r => r.offsetHeight)) }));
+    if (phone) {
+      check(`${label}: no type filter buttons; the list shows every type`, !list.cats && list.types.length > 3 && list.types.includes("Tablets"), JSON.stringify(list));
+      check(`${label}: the device list is three rows tall`, Math.abs(list.height - (list.heading + 3 * list.row)) <= 3, JSON.stringify(list));
+    } else check(`${label}: the type filter buttons are shown and the saved filter applies`, list.cats && list.types.join() === "Laptops", JSON.stringify(list));
     check(`${label}: the device picker comes before the content buttons, the comparison, the cards and the glossary`, w.picker.bottom <= w.quick.top && w.quick.top < w.options.top && w.options.top < w.stage.top && w.stage.top < w.cards.top && w.cards.top < w.gloss.top, JSON.stringify(w));
     check(`${label}: Add a new screen sits at the bottom of the device picker box`, w.btn.top > w.results.bottom && w.btn.bottom <= w.picker.bottom && await p.textContent("#new-screen-btn") === "Add a new screen");
     const expanded = await p.getAttribute("#new-screen-btn", "aria-expanded");

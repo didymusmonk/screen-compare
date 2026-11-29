@@ -4,7 +4,7 @@ Significant changes to True Size Screens, newest first. The full detail is in th
 
 ## Unreleased
 
-- Layout: the device picker now comes right after the title on every screen size (it used to be near the bottom). "Enter your own screen" is now an "Add a new screen" button at the bottom of the picker box: it opens beside the list on wide screens (open by default there) and below it on narrower ones (folded away by default). On wide screens the page controls share rows.
+- Layout: the device picker now comes right after the title on every screen size (it used to be near the bottom). "Enter your own screen" is now an "Add a new screen" button at the bottom of the picker box: it opens beside the list on wide screens (open by default there) and below it on narrower ones (folded away by default). On wide screens the page controls share rows. On phones the type filter buttons are hidden (search still works across every type) and the device list is three rows tall.
 
 - Pages mode: the comic book, graphic novel and manga page sizes now show simple drawn comic or manga panels (with 8 pt lettering) instead of book text.
 

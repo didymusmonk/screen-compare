@@ -98,9 +98,12 @@ async function run(browser, base, label, ctxOptions) {
   const results = () => p.locator("#results .res").evaluateAll(buttons => buttons.map(b => b.dataset.id));
   await p.fill("#q", "SP9");
   check("SP9 finds only Surface Pro 9", (await results()).join() === "surface-pro-9");
-  await p.click('#cats [data-k="tablet"]');
-  check("the category filter still excludes Surface Pro 9 from Tablets", (await results()).length === 0);
-  await p.click('#cats [data-k="all"]');
+  if (phone) check("phones hide the type filter buttons", !(await p.isVisible("#cats")));
+  else {
+    await p.click('#cats [data-k="tablet"]');
+    check("the category filter still excludes Surface Pro 9 from Tablets", (await results()).length === 0);
+    await p.click('#cats [data-k="all"]');
+  }
   await p.fill("#q", "SP1");
   check("SP1 does not match Surface Pro 10 or 12-inch", !(await results()).some(id => /^surface-pro-1[02]/.test(id)));
   await p.fill("#q", "Surface Pro 9");

@@ -271,6 +271,10 @@ async function run(browser, base, label, ctxOptions) {
   check("the reference card confirms selection and offers a comparison shortcut", await p.getByText("Reference selected", { exact: true }).isVisible() && await p.getByRole("button", { name: "View comparison" }).isVisible());
   check("the reference table offers all five comparison tabs", await p.getByRole("tablist", { name: "Reference comparison modes" }).getByRole("tab").count() === 5);
 
+  // The device picker is near the top, with the new screen form folded into it (open on wide screens)
+  const pickerFirst = await p.evaluate(() => document.querySelector("#picker").getBoundingClientRect().bottom <= document.querySelector(".stage-panel").getBoundingClientRect().top && !!document.querySelector("#picker #new-screen-btn") && document.querySelector("#picker").contains(document.querySelector("#custom")));
+  check("the device picker comes before the comparison and holds Add a new screen", pickerFirst && (await p.isVisible("#custom")) === !phone);
+
   if (phone) {
     const overflow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     check("no sideways scrolling on a phone", overflow <= 0, overflow + " px too wide");

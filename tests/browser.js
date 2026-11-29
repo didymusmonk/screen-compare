@@ -174,6 +174,39 @@ async function geometry() {
 }
 
 // ---------------------------------------------------------------------------------------------------------
+async function layout() {
+  section("Page layout: device picker first, Add a new screen inside it");
+  const where = p => p.evaluate(() => {
+    const box = s => { const e = document.querySelector(s); const r = e.getBoundingClientRect(); return { top: r.top + scrollY, bottom: r.bottom + scrollY, left: r.left, right: r.right, shown: !!(r.width && r.height) }; };
+    return { picker: box("#picker"), quick: box("#quickbar"), options: box("#content-options"), stage: box(".stage-panel"), cards: box("#cards"), gloss: box("#gloss-details"), results: box("#results"), btn: box("#new-screen-btn"), form: box("#new-screen"), over: document.documentElement.scrollWidth - innerWidth };
+  });
+  const sizes = [["iPhone 13", { ...devices["iPhone 13"] }, false], ["iPhone SE", { ...devices["iPhone SE"] }, false], ["tablet 820 px", { viewport: { width: 820, height: 1180 } }, false], ["laptop 1280 px", { viewport: { width: 1280, height: 800 } }, true], ["wide 1680 px", { viewport: { width: 1680, height: 1000 } }, true]];
+  for (const [label, ctxOptions, wide] of sizes) {
+    const { ctx, p } = await open({ state: { sel: sel("c-tri", "c-low"), content: "page" }, ctxOptions });
+    let w = await where(p);
+    check(`${label}: the device picker comes before the content buttons, the comparison, the cards and the glossary`, w.picker.bottom <= w.quick.top && w.quick.top < w.options.top && w.options.top < w.stage.top && w.stage.top < w.cards.top && w.cards.top < w.gloss.top, JSON.stringify(w));
+    check(`${label}: Add a new screen sits at the bottom of the device picker box`, w.btn.top > w.results.bottom && w.btn.bottom <= w.picker.bottom && await p.textContent("#new-screen-btn") === "Add a new screen");
+    const expanded = await p.getAttribute("#new-screen-btn", "aria-expanded");
+    check(`${label}: the new screen form starts ${wide ? "open" : "folded away"}`, w.form.shown === wide && expanded === String(wide), `${w.form.shown} ${expanded}`);
+    if (!wide) {
+      await p.click("#new-screen-btn");
+      w = await where(p);
+      check(`${label}: the button opens the form below the list, inside the same box`, w.form.shown && w.form.top >= w.btn.bottom && w.form.bottom <= w.picker.bottom && await p.getAttribute("#new-screen-btn", "aria-expanded") === "true" && await p.evaluate(() => document.activeElement.id) === "c-name");
+      check(`${label}: no sideways scrolling with the form open`, w.over <= 0, w.over + " px too wide");
+      await p.click("#new-screen-btn");
+      check(`${label}: pressing it again folds the form away`, !(await p.isVisible("#new-screen")) && await p.getAttribute("#new-screen-btn", "aria-expanded") === "false");
+    } else {
+      check(`${label}: the open form sits to the right of the list, in the same box`, w.form.left >= w.results.right && w.form.top < w.results.bottom && w.form.bottom <= w.picker.bottom, JSON.stringify([w.results, w.form]));
+      await p.click("#new-screen-btn");
+      w = await where(p);
+      check(`${label}: the button folds the form away`, !w.form.shown && await p.getAttribute("#new-screen-btn", "aria-expanded") === "false");
+    }
+    noErrors(p, label + " layout");
+    await ctx.close();
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------
 async function customForm() {
   section("Entering your own screen");
   const { ctx, p } = await open({ state: { sel: [] }, custom: [], wait: "#results .res" });
@@ -1007,7 +1040,7 @@ async function reference() {
   const server = await serve(ROOT, pth => override(pth));
   base = `http://127.0.0.1:${server.address().port}/`;
   browser = await chromium.launch();
-  const ALL = [geometry, customForm, myScreenMatching, pages, pdfs, video, () => ebook({ viewport: { width: 1280, height: 800 } }, ""), () => ebook({ ...devices["iPhone 13"] }, " (iPhone 13)"), website, persistence, reference, calibration, malformed, devicesById, failures, serviceWorkerUpdate];
+  const ALL = [geometry, layout, customForm, myScreenMatching, pages, pdfs, video, () => ebook({ viewport: { width: 1280, height: 800 } }, ""), () => ebook({ ...devices["iPhone 13"] }, " (iPhone 13)"), website, persistence, reference, calibration, malformed, devicesById, failures, serviceWorkerUpdate];
   const only = (process.env.ONLY || "").split(",").filter(Boolean);
   // Named steps match by exact name; the two unnamed e-book wrappers match on their text ("ebook")
   const steps = only.length ? ALL.filter(f => f.name ? only.includes(f.name) : only.some(o => f.toString().includes(o))) : ALL;

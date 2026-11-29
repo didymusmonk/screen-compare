@@ -4,6 +4,8 @@ Significant changes to True Size Screens, newest first. The full detail is in th
 
 ## Unreleased
 
+- Layout: the device picker now comes right after the title on every screen size (it used to be near the bottom). "Enter your own screen" is now an "Add a new screen" button at the bottom of the picker box: it opens beside the list on wide screens (open by default there) and below it on narrower ones (folded away by default). On wide screens the page controls share rows.
+
 - Pages mode: the comic book, graphic novel and manga page sizes now show simple drawn comic or manga panels (with 8 pt lettering) instead of book text.
 
 - Agent docs: a task-to-section reading map and efficiency tips in `AGENTS.md`, a which-test-to-run table in `tests/README.md`, `ONLY=` in `browser.js` matches exact step names, and stale counts removed from the handover.

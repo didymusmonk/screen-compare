@@ -108,25 +108,37 @@ h2 { font-family: var(--font-display); font-size: 17px; font-weight: 600; margin
   .quickbar .share-btn { display: grid; place-items: center; width: 44px; height: 44px; background: var(--surface); color: var(--fg); }
   .stage-foot [data-share], #pdf-share-stage { display: none; }
 }
-/* Phones put the comparison before the device picker. */
+/* Phones: the device picker comes first (it is first in the page), then the preview options, the comparison and the cards. */
 @media (max-width: 700px) {
-  .layout > .rail, .layout > main { display: contents !important; }
+  .layout > main { display: contents !important; }
   #content-options { order: 1; }
   .stage-panel { order: 1; }
   #cards-bar { order: 2; }
   #cards { order: 3; }
   #ref-panel { order: 3; }
-  .rail > section:nth-child(1) { order: 4; }
   .more-btn { display: inline-block; padding: 6px 10px; font-size: 13px; }
   .stage-bar:not(.open) #stage-more, .stage-bar:not(.open) #order, .stage-bar:not(.open) #anchor { display: none !important; }
-  .rail > section:nth-child(2) { order: 6; }
   main > section.panel:not(.stage-panel) { order: 7; }
   .site-foot { order: 8; }
   .layout .stage { min-height: 200px; }
   .layout .stage-bar { padding: 10px 12px; gap: 8px 10px; }
 }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 14px; min-width: 0; }
-.rail { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; min-width: 0; align-items: start; }
+/* The device picker, with "Add a new screen" folding open below it, or beside it on wide screens */
+.picker { grid-template-columns: minmax(0, 1fr); }
+.picker-main, .new-screen { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.new-screen { border-top: 1px solid var(--line); padding-top: 14px; }
+.new-screen[hidden] { display: none; }
+.new-screen h3 { font-family: var(--font-display); font-size: 15px; font-weight: 600; margin: 0; }
+.new-screen-btn { justify-self: start; display: inline-flex; align-items: center; gap: 8px; }
+.new-screen-btn::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.new-screen-btn[aria-expanded="true"]::after { transform: translateY(2px) rotate(-135deg); }
+@media (min-width: 900px) {
+  .picker.open { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; }
+  .picker.open .new-screen { border-top: 0; padding-top: 0; border-left: 1px solid var(--line); padding-left: 28px; }
+  .new-screen-btn::after { transform: rotate(-45deg); }
+  .new-screen-btn[aria-expanded="true"]::after { transform: rotate(135deg); }
+}
 label { font-size: 13px; color: var(--muted); display: grid; gap: 4px; }
 input[type="text"], input[type="number"], select {
   font: inherit; font-size: 14px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; width: 100%; min-width: 0;
@@ -166,6 +178,13 @@ details[open] > summary { margin-bottom: 12px; }
 .stage-panel { padding: 0; overflow: hidden; gap: 0; }
 .pdf-toolbar { display: grid; gap: 8px; min-width: 0; }
 .pdf-toolbar button { min-height: 44px; }
+/* Wide screens: the page controls share rows, so the comparison stays closer to the top. */
+@media (min-width: 900px) {
+  .pdf-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; }
+  .pdf-toolbar > label { flex: 0 1 300px; }
+  .pdf-toolbar > .row > .lbl { min-width: 0; }
+  .pdf-toolbar > #pdf-status, .pdf-toolbar > #crop-ctrls { flex-basis: 100%; }
+}
 #pdf-pager { gap: 6px; }
 #pg-prev, #pg-next { min-width: 44px; }
 #pg-number { width: 5em; min-height: 44px; font-size: 16px; }
@@ -303,6 +322,31 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   </header>
 
   <div class="layout">
+    <section class="panel picker" id="picker" aria-labelledby="h-add">
+      <div class="picker-main">
+        <h2 id="h-add">Add a device</h2>
+        <input id="q" type="text" placeholder="Search, e.g. Surface Pro, iPad, Pixel" autocomplete="off" aria-label="Search devices">
+        <div class="chips" id="cats" role="group" aria-label="Filter by type"></div>
+        <div class="results" id="results" role="group" aria-label="Devices"></div>
+        <p class="hint">Click a device to add it, and click it again to remove it. Up to 12 at once.</p>
+        <button class="btn ghost new-screen-btn" id="new-screen-btn" type="button" aria-expanded="false" aria-controls="new-screen">Add a new screen</button>
+      </div>
+      <div class="new-screen" id="new-screen" role="region" aria-labelledby="h-new" hidden>
+        <h3 id="h-new">Add a new screen</h3>
+        <form id="custom" class="grid2" novalidate>
+          <label style="grid-column: 1 / -1">Name<input id="c-name" type="text" placeholder="My laptop" maxlength="60"></label>
+          <label>Diagonal<input id="c-diag" type="number" step="0.01" min="1" max="120" placeholder="13.3"></label>
+          <label>Unit<select id="c-unit"><option value="in">inches</option><option value="cm">cm</option></select></label>
+          <label>Width (px)<input id="c-w" type="number" step="1" min="1" placeholder="2560"></label>
+          <label>Height (px)<input id="c-h" type="number" step="1" min="1" placeholder="1600"></label>
+          <p class="hint" style="grid-column: 1 / -1">Don't know the pixels? Leave them empty and give an aspect ratio. PPI needs the pixel count.</p>
+          <label>Aspect W<input id="c-aw" type="number" step="0.01" min="0.1" placeholder="16"></label>
+          <label>Aspect H<input id="c-ah" type="number" step="0.01" min="0.1" placeholder="10"></label>
+          <p class="err" id="c-err" style="grid-column: 1 / -1" hidden></p>
+          <div style="grid-column: 1 / -1" class="row"><button class="btn" type="submit">Add screen</button></div>
+        </form>
+      </div>
+    </section>
     <div class="quickbar" id="quickbar" role="region" aria-label="Quick controls">
       <div class="seg" id="content" role="group" aria-label="Show on each screen"><button data-v="page">Pages</button><button data-v="video">Video</button><button data-v="ebook">E-book</button><button data-v="site">Web</button><button data-v="none">None</button></div>
       <button class="icon-btn share-btn" type="button" data-share aria-describedby="pdf-share-phone" aria-label="Share this comparison" title="Share this comparison"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button>
@@ -415,33 +459,6 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
         </details>
       </section>
     </main>
-    <aside class="rail">
-      <section class="panel" aria-labelledby="h-add">
-        <h2 id="h-add">Add a device</h2>
-        <input id="q" type="text" placeholder="Search, e.g. Surface Pro, iPad, Pixel" autocomplete="off" aria-label="Search devices">
-        <div class="chips" id="cats" role="group" aria-label="Filter by type"></div>
-        <div class="results" id="results" role="group" aria-label="Devices"></div>
-        <p class="hint">Click a device to add it, and click it again to remove it. Up to 12 at once.</p>
-      </section>
-
-      <section class="panel">
-        <details id="custom-details" open>
-          <summary>Enter your own screen</summary>
-          <form id="custom" class="grid2" novalidate>
-            <label style="grid-column: 1 / -1">Name<input id="c-name" type="text" placeholder="My laptop" maxlength="60"></label>
-            <label>Diagonal<input id="c-diag" type="number" step="0.01" min="1" max="120" placeholder="13.3"></label>
-            <label>Unit<select id="c-unit"><option value="in">inches</option><option value="cm">cm</option></select></label>
-            <label>Width (px)<input id="c-w" type="number" step="1" min="1" placeholder="2560"></label>
-            <label>Height (px)<input id="c-h" type="number" step="1" min="1" placeholder="1600"></label>
-            <p class="hint" style="grid-column: 1 / -1">Don't know the pixels? Leave them empty and give an aspect ratio. PPI needs the pixel count.</p>
-            <label>Aspect W<input id="c-aw" type="number" step="0.01" min="0.1" placeholder="16"></label>
-            <label>Aspect H<input id="c-ah" type="number" step="0.01" min="0.1" placeholder="10"></label>
-            <p class="err" id="c-err" style="grid-column: 1 / -1" hidden></p>
-            <div style="grid-column: 1 / -1" class="row"><button class="btn" type="submit">Add screen</button></div>
-          </form>
-        </details>
-      </section>
-    </aside>
     <footer class="site-foot">
       <p>© 2026 DidymusMonk · <a href="https://github.com/didymusmonk/screen-compare/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a> · <a href="methodology.html">Methodology</a> · <a href="https://github.com/didymusmonk/screen-compare" target="_blank" rel="noopener">Source on GitHub</a> · <a href="https://github.com/didymusmonk/screen-compare/issues/new" target="_blank" rel="noopener">Spotted a wrong spec or missing device? Tell me</a></p>
       <p>Product names are trademarks of their owners. This site isn't affiliated with or endorsed by any of them. Specs come from public sources and may contain mistakes, so check the maker's figures before you buy.</p>
@@ -452,7 +469,6 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 
 <script>
 (() => {
-if (window.matchMedia && matchMedia("(max-width: 700px)").matches) document.getElementById("custom-details").open = false;
 "use strict";
 // ---------- Device data: [name, category, diagonal inches, width px, height px] ----------
 const CATS = { phone: "Phones", tablet: "Tablets", ereader: "E-readers", tabletpc: "Tablet PCs & 2-in-1s", laptop: "Laptops", monitor: "Monitors", paper: "Paper & books", custom: "Your screens" };
@@ -774,7 +790,7 @@ function setupMyPhone() {
       const c = e.target.closest("[data-id]"); if (c) { done(byId(c.dataset.id)); return; }
       if (e.target.closest("[data-own]")) {
         // open the custom screen form with the pixel count filled in; the diagonal is the one thing a browser can't know
-        const det = $("#custom-details"); det.open = true;
+        const det = $("#new-screen"); setNewScreen(true);
         $("#c-name").value = "My screen";
         if (isMac && !exact) { $("#c-w").value = ""; $("#c-h").value = ""; $("#c-aw").value = a; $("#c-ah").value = b; } // Macs report a scaled size, so only the shape is reliable
         else { $("#c-w").value = a; $("#c-h").value = b; }
@@ -1821,6 +1837,19 @@ bindSeg("content", "content", () => {
 document.querySelectorAll("[data-share]").forEach(b => b.addEventListener("click", () => shareComparison(b)));
 $("#more-btn").addEventListener("click", e => { const open = $("#stage-bar").classList.toggle("open"); e.currentTarget.setAttribute("aria-expanded", String(open)); e.currentTarget.textContent = open ? "Fewer options" : "More options"; });
 if (window.matchMedia && matchMedia("(max-width: 700px)").matches) $("#gloss-details").open = false;
+// "Add a new screen" opens inside the device box: beside the list on wide screens, below it on narrow ones.
+// It starts open only where it fits beside the list, so on phones the comparison stays near the top.
+function setNewScreen(open) {
+  $("#new-screen").hidden = !open;
+  $("#picker").classList.toggle("open", open);
+  $("#new-screen-btn").setAttribute("aria-expanded", String(open));
+}
+setNewScreen(!!(window.matchMedia && matchMedia("(min-width: 900px)").matches));
+$("#new-screen-btn").addEventListener("click", () => {
+  const open = $("#new-screen").hidden;
+  setNewScreen(open);
+  if (open) $("#c-name").focus({ preventScroll: true });
+});
 // these two set every screen at once; each card can then change its own
 bindSeg("orient", "orient", () => { S.sel.forEach(x => x.flip = false); save(); renderAll(); });
 bindSeg("ebookCols", "ebookCols", () => { S.sel.forEach(x => delete x.cols); save(); renderAll(); });
